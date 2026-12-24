@@ -1,0 +1,17 @@
+# Network version 0
+
+One QUIC connection joins one room. Integers are unsigned little-endian unless marked signed. The invitation is a socket address, # and the hex BLAKE3 fingerprint of the temporary server certificate. The client verifies the certificate and TLS signature before it sends its return secret. Room numbers start at 1. Only the two trusted connection programs know this secret. Keep it in memory.
+
+The client opens one bidirectional stream. First it writes version (one byte, 0), room (u16), game compatibility hash (32 bytes), and the previous secret (16 bytes, zero for new). The reply is player (u32, nonzero) and 16 bytes of return secret. Refuse mismatches or excess clients by closing. Subsequent stream frames have a u16 byte count. Both directions also send datagrams. The restricted endpoints check all game payloads. Reject unknown versions, lengths, types, illegal rows and non-finite vectors. Limits are 1100 bytes per datagram, 20 KiB per stream frame, 64 players and 16384 visible rows per player.
+
+Each payload starts with one kind byte. Numbers marked compact are base 128, low seven bits first, high bit means another byte, at most ten bytes for u64.
+
+- 1 input datagram. Newest sequence u32, latest state tick u32, receipt bits u32 (bit zero for that tick), then newest first up to six inputs, each buttons u16, signed right and forward i8 divided by 127 and signed yaw and pitch i16 in radians scaled by 10000. Wrap yaw to ±pi. The server selects one input per tick, never trusting the sender for player identity or time.
+- 2 state datagram. Tick u32, last consumed input u32, then any number of changes. Each has a compact session number, table index u8, compact column mask (bit 0 for the first column), and new absolute values in column order. Apply only newer changes to a known row. Acknowledge only received state. Missing changes are sent again until acknowledged. A partial pose does not confirm the rest of the row. A full update too large for a datagram may travel as one state frame on the stream.
+- 3 creation on stream. Compact session number, table index u8, tick u32, row id u64, all fields in description order. 4 removal on stream carries only the compact session number. Numbers start at 1 and are never reused in a connection. 5 resets the view after room recovery.
+- 6 request and 7 event on stream carry type u16 then 0 to 32 data bytes, in issue order. Match against the declaration before delivery. 8 sound and 9 effect carry the 24 bytes of the corresponding checked command.
+- Columns use the [game interface](game-interface.md) encoding except positions (three signed 24-bit counts of 1/512 m from the origin), rotations (yaw as signed i16 scaled by 10000, or four signed i16 components scaled by 32767), and velocity, spin and walk (three signed i16 counts of 1/64). Round to nearest, saturate outside range. Within range errors per component are at most 1/1024 m, 0.00005 radians, 1/65534 or 1/128 respectively. Positions cover the controller's full 16 km range.
+
+Example input 1 with no receipts, no buttons, walking straight forward with zero angles is `01 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 7f 00 00 00 00`. Example removal of row 130 is `04 82 01`.
+
+For procedural scenery the compatibility hash is BLAKE3 of the game module. When using an authored level, hash the concatenation of the 32-byte module digest, the 32-byte level digest, the little-endian u64 seed and the UTF-8 argument, using BLAKE3. Peers must bring the same local build. The join record length stays unchanged.

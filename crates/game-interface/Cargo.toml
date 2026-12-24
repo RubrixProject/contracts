@@ -1,0 +1,18 @@
+[package]
+name = "game-interface"
+description = "The interface between a game module and the engine: records, table descriptions and checks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+publish.workspace = true
+
+# Games link this crate too, so `dev` checks it for their target as well.
+[package.metadata.dev]
+targets = ["wasm32-unknown-unknown"]
+
+[lints]
+workspace = true
+
+[dependencies]
+bytemuck.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "network"
+description = "Version zero of the network protocol, limits and checked records"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+publish.workspace = true
+
+[lints]
+workspace = true
